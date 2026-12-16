@@ -45,21 +45,42 @@ jobs:
       - name: Run bot for five hours and restart it after unexpected exits
         shell: bash
         run: |
+          # GitHub runs this script with errexit, so a non-zero node exit would end
+          # the step before the retry below; turn it off and capture the code.
+          set +e
           WINDOW_SECONDS=18000
           END_AT=$((SECONDS + WINDOW_SECONDS))
+          FAST_CRASH_LIMIT=5
+          FAST_CRASH_SECONDS=60
+          fast_crashes=0
 
           while [ "$SECONDS" -lt "$END_AT" ]; do
             REMAINING_SECONDS=$((END_AT - SECONDS))
             export BOT_RUNNER_DURATION_MS=$((REMAINING_SECONDS * 1000))
 
             echo "[Actions] Starting Telegram bot. Remaining window: ${REMAINING_SECONDS}s"
+            START_SECONDS=$SECONDS
             node bot-runner.js
             EXIT_CODE=$?
+            RAN_SECONDS=$((SECONDS - START_SECONDS))
 
-            if [ "$SECONDS" -lt "$END_AT" ]; then
-              echo "::warning::Telegram bot process exited (code $EXIT_CODE). Restarting in 15 seconds."
-              sleep 15
+            if [ "$SECONDS" -ge "$END_AT" ]; then
+              break
             fi
+
+            if [ "$EXIT_CODE" -ne 0 ] && [ "$RAN_SECONDS" -lt "$FAST_CRASH_SECONDS" ]; then
+              fast_crashes=$((fast_crashes + 1))
+              echo "::warning::Telegram bot exited (code ${EXIT_CODE}) after ${RAN_SECONDS}s. Fast crash ${fast_crashes}/${FAST_CRASH_LIMIT}."
+              if [ "$fast_crashes" -ge "$FAST_CRASH_LIMIT" ]; then
+                echo "::error::Telegram bot keeps failing at startup (last exit code ${EXIT_CODE}). Check the TELEGRAM_BOT_TOKEN secret and that api.telegram.org is reachable from the runner."
+                exit 1
+              fi
+            else
+              fast_crashes=0
+              echo "::warning::Telegram bot process exited (code $EXIT_CODE). Restarting in 15 seconds."
+            fi
+
+            sleep 15
           done
 
           echo "[Actions] Five-hour worker window completed."
