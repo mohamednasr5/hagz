@@ -547,7 +547,15 @@ async function startBot() {
     }
     console.log('[Bot] Webhook cleared; GitHub Actions long polling is active.');
   } catch (error) {
-    console.error('[Bot] Could not prepare Telegram polling:', error.message);
+    console.error(
+      '[Bot] Could not prepare Telegram polling:',
+      JSON.stringify({
+        name: error && error.name,
+        code: error && error.code,
+        message: error && error.message,
+        stack: error && error.stack
+      })
+    );
     process.exit(1);
   }
 
@@ -561,4 +569,3 @@ async function startBot() {
 }
 
 startBot();
-
