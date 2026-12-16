@@ -3,7 +3,7 @@ name: Ahmadiah Telegram Bot
 on:
   schedule:
     # GitHub Actions cron uses UTC; this starts a fresh five-hour worker window.
-    - cron: "0 */5 * * *"
+    - cron: "0 */4 * * *"
   workflow_dispatch:
 
 concurrency:
